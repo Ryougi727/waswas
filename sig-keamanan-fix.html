@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SIG KEAMANAN — Sistem Informasi Geografis Kriminalitas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.Default.min.css"/>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0c10;
+  --bg2:#111419;
+  --bg3:#181c23;
+  --border:#252a35;
+  --border2:#2e3440;
+  --text:#e8eaf0;
+  --text2:#8b91a0;
+  --text3:#555d6e;
+  --red:#ff4757;
+  --orange:#ff7f50;
+  --yellow:#ffd700;
+  --green:#2ed573;
+  --blue:#1e90ff;
+  --purple:#a55eea;
+  --accent:#ff4757;
+  --accent2:#ff6b7a;
+}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;overflow-x:hidden}
+
+/* TOPBAR */
+.topbar{
+  position:fixed;top:0;left:0;right:0;z-index:1000;
+  background:rgba(10,12,16,0.95);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border);
+  height:56px;
+  display:flex;align-items:center;padding:0 24px;
+  gap:16px;
+}
+.topbar-logo{
+  font-family:'Space Mono',monospace;
+  font-size:13px;font-weight:700;
+  color:var(--accent);
+  letter-spacing:2px;
+  text-transform:uppercase;
+  white-space:nowrap;
+}
+.topbar-logo span{color:var(--text2);font-weight:400}
+.topbar-sep{width:1px;height:20px;background:var(--border2);margin:0 4px}
+.topbar-title{font-size:13px;color:var(--text2);font-weight:400}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:12px}
+.live-badge{
+  display:flex;align-items:center;gap:6px;
+  background:rgba(255,71,87,0.12);
+  border:1px solid rgba(255,71,87,0.3);
+  border-radius:20px;padding:4px 12px;
+  font-size:11px;font-family:'Space Mono',monospace;
+  color:var(--accent2);letter-spacing:1px;
+}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:blink 1.4s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+.date-display{font-size:11px;color:var(--text3);font-family:'Space Mono',monospace}
+
+/* SIDEBAR */
+.sidebar{
+  position:fixed;left:0;top:56px;bottom:0;width:320px;z-index:500;
+  background:var(--bg2);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  overflow:hidden;
+}
+.sidebar-tabs{
+  display:flex;border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.stab{
+  flex:1;padding:12px 8px;
+  background:none;border:none;
+  color:var(--text3);font-size:11px;
+  font-family:'Space Mono',monospace;letter-spacing:0.5px;
+  cursor:pointer;transition:all 0.2s;
+  border-bottom:2px solid transparent;
+  text-transform:uppercase;
+}
+.stab.active{color:var(--accent);border-bottom-color:var(--accent);background:rgba(255,71,87,0.06)}
+.stab:hover:not(.active){color:var(--text);background:rgba(255,255,255,0.03)}
+
+.sidebar-panel{display:none;flex:1;overflow-y:auto;overflow-x:hidden}
+.sidebar-panel.active{display:flex;flex-direction:column}
+
+/* scrollbar */
+.sidebar-panel::-webkit-scrollbar{width:3px}
+.sidebar-panel::-webkit-scrollbar-track{background:transparent}
+.sidebar-panel::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* FILTER PANEL */
+.section-label{
+  font-size:10px;font-family:'Space Mono',monospace;
+  color:var(--text3);letter-spacing:1.5px;text-transform:uppercase;
+  padding:16px 16px 8px;
+}
+.filter-group{padding:0 12px 12px}
+.filter-chip-row{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 12px}
+.chip{
+  padding:5px 10px;border-radius:4px;
+  border:1px solid var(--border2);
+  background:var(--bg3);
+  color:var(--text2);font-size:11px;
+  cursor:pointer;transition:all 0.15s;
+  font-family:'DM Sans',sans-serif;
+  white-space:nowrap;
+}
+.chip:hover{border-color:var(--text3);color:var(--text)}
+.chip.active{border-color:var(--accent);background:rgba(255,71,87,0.1);color:var(--accent)}
+.chip.cat-pembunuhan.active{border-color:#ff4757;background:rgba(255,71,87,0.12);color:#ff4757}
+.chip.cat-pencurian.active{border-color:#ff7f50;background:rgba(255,127,80,0.12);color:#ff7f50}
+.chip.cat-penipuan.active{border-color:#ffd700;background:rgba(255,215,0,0.12);color:#ffd700}
+.chip.cat-penganiayaan.active{border-color:#a55eea;background:rgba(165,94,234,0.12);color:#a55eea}
+.chip.cat-narkoba.active{border-color:#2ed573;background:rgba(46,213,115,0.12);color:#2ed573}
+.chip.cat-perampokan.active{border-color:#1e90ff;background:rgba(30,144,255,0.12);color:#1e90ff}
+
+.range-slider{width:100%;accent-color:var(--accent);cursor:pointer}
+.range-row{display:flex;justify-content:space-between;margin-top:4px}
+.range-label{font-size:11px;color:var(--text3);font-family:'Space Mono',monospace}
+
+/* INCIDENT LIST */
+.incident-item{
+  padding:12px 16px;
+  border-bottom:1px solid var(--border);
+  cursor:pointer;transition:background 0.15s;
+}
+.incident-item:hover{background:rgba(255,255,255,0.03)}
+.incident-item.focused{background:rgba(255,71,87,0.07)}
+.inc-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px}
+.inc-cat{
+  font-size:10px;font-family:'Space Mono',monospace;
+  padding:2px 8px;border-radius:2px;
+  font-weight:700;letter-spacing:0.5px;
+}
+.inc-time{font-size:10px;color:var(--text3);font-family:'Space Mono',monospace}
+.inc-addr{font-size:12px;color:var(--text2);margin-bottom:2px}
+.inc-status{font-size:11px;color:var(--text3)}
+
+/* STATS PANEL */
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px}
+.stat-card{
+  background:var(--bg3);border:1px solid var(--border);
+  border-radius:6px;padding:12px;
+}
+.stat-val{font-size:22px;font-weight:600;font-family:'Space Mono',monospace;line-height:1}
+.stat-lbl{font-size:10px;color:var(--text3);margin-top:4px;text-transform:uppercase;letter-spacing:0.8px}
+.chart-wrap{padding:12px;position:relative}
+.chart-wrap canvas{display:block}
+
+/* LEGEND */
+.legend-item{display:flex;align-items:center;gap:8px;padding:6px 16px}
+.legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.legend-label{font-size:12px;color:var(--text2)}
+.legend-count{margin-left:auto;font-size:11px;color:var(--text3);font-family:'Space Mono',monospace}
+
+/* MAP */
+#map{
+  position:fixed;
+  left:320px;top:56px;right:0;bottom:0;
+  z-index:100;
+}
+
+/* MAP CONTROLS */
+.map-controls{
+  position:absolute;top:16px;right:16px;z-index:600;
+  display:flex;flex-direction:column;gap:8px;
+}
+.map-btn{
+  background:var(--bg2);border:1px solid var(--border2);
+  color:var(--text2);
+  width:36px;height:36px;border-radius:6px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:all 0.15s;font-size:16px;
+}
+.map-btn:hover{background:var(--bg3);color:var(--text);border-color:var(--text3)}
+.map-btn.active{background:rgba(255,71,87,0.15);border-color:var(--accent);color:var(--accent)}
+
+/* HEATMAP toggle overlay */
+.view-toggle{
+  position:absolute;top:16px;left:50%;transform:translateX(-50%);
+  z-index:600;
+  display:flex;
+  background:var(--bg2);border:1px solid var(--border2);border-radius:6px;overflow:hidden;
+}
+.vtbtn{
+  padding:7px 16px;font-size:11px;
+  font-family:'Space Mono',monospace;letter-spacing:0.5px;
+  background:none;border:none;color:var(--text3);
+  cursor:pointer;transition:all 0.15s;text-transform:uppercase;
+}
+.vtbtn.active{background:rgba(255,71,87,0.12);color:var(--accent)}
+.vtbtn:hover:not(.active){color:var(--text)}
+
+/* POPUP */
+.leaflet-popup-content-wrapper{
+  background:var(--bg2) !important;
+  border:1px solid var(--border2) !important;
+  border-radius:8px !important;
+  box-shadow:0 8px 32px rgba(0,0,0,0.5) !important;
+  color:var(--text) !important;
+  padding:0 !important;
+}
+.leaflet-popup-tip{background:var(--bg2) !important}
+.leaflet-popup-content{margin:0 !important;min-width:220px}
+.popup-inner{padding:14px 16px}
+.popup-cat{
+  font-size:10px;font-family:'Space Mono',monospace;font-weight:700;
+  letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;
+}
+.popup-addr{font-size:13px;font-weight:500;margin-bottom:4px;color:var(--text)}
+.popup-row{display:flex;justify-content:space-between;margin-top:6px}
+.popup-key{font-size:11px;color:var(--text3)}
+.popup-val{font-size:11px;color:var(--text2);font-family:'Space Mono',monospace}
+.popup-status{
+  display:inline-block;margin-top:10px;
+  font-size:10px;font-family:'Space Mono',monospace;
+  padding:3px 8px;border-radius:2px;
+}
+
+/* RAWAN OVERLAY */
+.rawan-info{
+  position:absolute;bottom:24px;left:16px;
+  z-index:600;
+  background:rgba(10,12,16,0.9);
+  border:1px solid var(--border2);
+  border-radius:8px;padding:12px 16px;
+  pointer-events:none;
+  backdrop-filter:blur(8px);
+}
+.rawan-title{font-size:10px;font-family:'Space Mono',monospace;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+.rawan-scale{display:flex;gap:2px;margin-bottom:4px}
+.rscale-item{width:20px;height:8px;border-radius:1px}
+.rawan-lbl{display:flex;justify-content:space-between;font-size:9px;color:var(--text3);font-family:'Space Mono',monospace}
+
+/* MONTH CHART fix */
+#monthChart{display:block}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="topbar-logo">SIG<span>·</span>KEAMANAN</div>
+  <div class="topbar-sep"></div>
+  <div class="topbar-title">Sistem Informasi Geografis Kriminalitas — Kota Bandar Lampung</div>
+  <div class="topbar-right">
+    <div class="live-badge"><div class="live-dot"></div>LIVE MONITOR</div>
+    <div class="date-display" id="clockEl"></div>
+  </div>
+</div>
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+  <div class="sidebar-tabs">
+    <button class="stab active" onclick="switchTab('filter',this)">Filter</button>
+    <button class="stab" onclick="switchTab('incidents',this)">Insiden</button>
+    <button class="stab" onclick="switchTab('stats',this)">Statistik</button>
+    <button class="stab" onclick="switchTab('legend',this)">Legenda</button>
+  </div>
+
+  <!-- FILTER TAB -->
+  <div class="sidebar-panel active" id="tab-filter">
+    <div class="section-label">Kategori Kejahatan</div>
+    <div class="filter-chip-row" id="catChips"></div>
+    <div class="section-label">Waktu Kejadian</div>
+    <div class="filter-group">
+      <input type="range" min="0" max="23" value="0" class="range-slider" id="timeFrom" oninput="updateTimeFilter()">
+      <div class="range-row">
+        <span class="range-label">Dari: <span id="timeFromVal">00:00</span></span>
+      </div>
+      <input type="range" min="0" max="23" value="23" class="range-slider" id="timeTo" style="margin-top:12px" oninput="updateTimeFilter()">
+      <div class="range-row">
+        <span class="range-label">Sampai: <span id="timeToVal">23:00</span></span>
+      </div>
+    </div>
+    <div class="section-label">Bulan</div>
+    <div class="filter-chip-row" id="monthChips"></div>
+    <div class="section-label">Status Kasus</div>
+    <div class="filter-chip-row" id="statusChips"></div>
+    <div class="section-label">Tampilan Daerah Rawan</div>
+    <div class="filter-chip-row">
+      <div class="chip active" id="toggleRawan" onclick="toggleRawanLayer()">Tampilkan Zona Rawan</div>
+    </div>
+    <div class="section-label">Laporan Warga</div>
+    <div class="filter-chip-row">
+      <div class="chip active" id="toggleLaporanWarga" onclick="toggleLaporanWargaLayer()">Tampilkan Laporan Warga</div>
+    </div>
+  </div>
+
+  <!-- INCIDENTS TAB -->
+  <div class="sidebar-panel" id="tab-incidents">
+    <div class="section-label" style="padding-bottom:0">
+      <span id="incCount">0</span> insiden ditemukan
+    </div>
+    <div id="incidentList"></div>
+  </div>
+
+  <!-- STATS TAB -->
+  <div class="sidebar-panel" id="tab-stats">
+    <div class="stat-grid" id="statGrid"></div>
+    <div class="section-label">Per Kategori</div>
+    <div class="chart-wrap" style="height:220px">
+      <canvas id="catChart" role="img" aria-label="Bar chart jumlah kasus per kategori kejahatan"></canvas>
+    </div>
+    <div class="section-label">Tren Bulanan</div>
+    <div class="chart-wrap" style="height:180px">
+      <canvas id="monthChart" role="img" aria-label="Line chart tren kriminalitas per bulan"></canvas>
+    </div>
+    <div class="section-label">Waktu Kejadian</div>
+    <div class="chart-wrap" style="height:180px">
+      <canvas id="hourChart" role="img" aria-label="Bar chart distribusi jam kejadian"></canvas>
+    </div>
+  </div>
+
+  <!-- LEGEND TAB -->
+  <div class="sidebar-panel" id="tab-legend">
+    <div class="section-label">Kategori Marker</div>
+    <div id="legendItems"></div>
+    <div class="section-label" style="margin-top:8px">Tingkat Keparahan</div>
+    <div style="padding:8px 16px">
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
+        <div style="width:14px;height:14px;border-radius:50%;background:#ff4757;border:2px solid rgba(255,71,87,0.4)"></div>
+        <span style="font-size:12px;color:var(--text2)">Tinggi — kejahatan berat (pembunuhan, perampokan)</span>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
+        <div style="width:14px;height:14px;border-radius:50%;background:#ffd700;border:2px solid rgba(255,215,0,0.4)"></div>
+        <span style="font-size:12px;color:var(--text2)">Sedang — kejahatan menengah</span>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <div style="width:14px;height:14px;border-radius:50%;background:#2ed573;border:2px solid rgba(46,213,115,0.4)"></div>
+        <span style="font-size:12px;color:var(--text2)">Rendah — pelanggaran ringan</span>
+      </div>
+    </div>
+    <div class="section-label" style="margin-top:8px">Zona Daerah Rawan</div>
+    <div style="padding:8px 16px 16px">
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
+        <div style="width:24px;height:14px;border-radius:2px;background:rgba(255,71,87,0.35);border:1px solid rgba(255,71,87,0.6)"></div>
+        <span style="font-size:12px;color:var(--text2)">Zona Merah — sangat rawan</span>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
+        <div style="width:24px;height:14px;border-radius:2px;background:rgba(255,127,80,0.3);border:1px solid rgba(255,127,80,0.5)"></div>
+        <span style="font-size:12px;color:var(--text2)">Zona Oranye — rawan</span>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <div style="width:24px;height:14px;border-radius:2px;background:rgba(255,215,0,0.2);border:1px solid rgba(255,215,0,0.4)"></div>
+        <span style="font-size:12px;color:var(--text2)">Zona Kuning — perlu perhatian</span>
+      </div>
+    </div>
+    <div class="section-label" style="margin-top:0">Integrasi Sistem</div>
+    <div style="padding:8px 16px 16px;font-size:12px;color:var(--text2);line-height:1.6">
+      <p>• <strong style="color:var(--text)">QGIS</strong> — pengolahan data spasial & layer management</p>
+      <p style="margin-top:6px">• <strong style="color:var(--text)">PostgreSQL/PostGIS</strong> — penyimpanan data geografis dengan query spasial</p>
+      <p style="margin-top:6px">• <strong style="color:var(--text)">GeoServer</strong> — publikasi layer WMS/WFS dari PostGIS</p>
+      <p style="margin-top:6px">• <strong style="color:var(--text)">Leaflet.js</strong> — rendering peta interaktif di browser</p>
+    </div>
+  </div>
+</div>
+
+<!-- MAP -->
+<div id="map">
+  <div class="view-toggle">
+    <button class="vtbtn active" onclick="setView('marker',this)">Marker</button>
+    <button class="vtbtn" onclick="setView('cluster',this)">Cluster</button>
+    <button class="vtbtn" onclick="setView('heatmap',this)">Heatmap</button>
+  </div>
+  <div class="rawan-info" id="rawanInfo">
+    <div class="rawan-title">Indeks Kerawanan</div>
+    <div class="rawan-scale">
+      <div class="rscale-item" style="background:rgba(255,215,0,0.6)"></div>
+      <div class="rscale-item" style="background:rgba(255,165,0,0.65)"></div>
+      <div class="rscale-item" style="background:rgba(255,100,50,0.7)"></div>
+      <div class="rscale-item" style="background:rgba(255,60,30,0.75)"></div>
+      <div class="rscale-item" style="background:rgba(255,30,30,0.8)"></div>
+      <div class="rscale-item" style="background:rgba(200,0,0,0.85)"></div>
+    </div>
+    <div class="rawan-lbl"><span>Rendah</span><span>Tinggi</span></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+// ─── CONFIG ──────────────────────────────────────────────────────────────────
+const GEO_URL = 'http://192.168.204.128:8080/geoserver/waswas';
+
+const CATEGORIES = {
+  pembunuhan:   {label:'Pembunuhan',   color:'#ff4757', severity:'tinggi'},
+  pencurian:    {label:'Pencurian',    color:'#ff7f50', severity:'sedang'},
+  penipuan:     {label:'Penipuan',     color:'#ffd700', severity:'sedang'},
+  penganiayaan: {label:'Penganiayaan', color:'#a55eea', severity:'sedang'},
+  narkoba:      {label:'Narkoba',      color:'#2ed573', severity:'rendah'},
+  perampokan:   {label:'Perampokan',   color:'#1e90ff', severity:'tinggi'},
+};
+const MONTHS=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const STATUSES=['Selesai','Proses','Baru'];
+const catKeys=Object.keys(CATEGORIES);
+
+// Mapping kode PostGIS → key CATEGORIES
+const KODE_MAP={
+  BUNUH:'pembunuhan', CURI:'pencurian', TIPU:'penipuan',
+  ANIAYA:'penganiayaan', NARKOB:'narkoba', RAMPOK:'perampokan',
+};
+const STATUS_MAP={
+  'Baru Dilaporkan':'Baru','Dalam Proses':'Proses',
+  'Persidangan':'Proses','Selesai':'Selesai','Diarsipkan':'Selesai',
+};
+
+let incidents=[];
+
+// ─── MAP INIT ────────────────────────────────────────────────────────────────
+const map=L.map('map',{zoomControl:false}).setView([-5.42,105.265],13);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{
+  attribution:'&copy; CartoDB',maxZoom:19
+}).addTo(map);
+L.control.zoom({position:'bottomright'}).addTo(map);
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+let activeCategories=new Set(catKeys);
+let activeMonths=new Set([0,1,2,3,4,5,6,7,8,9,10,11]);
+let activeStatuses=new Set(STATUSES);
+let timeFrom=0,timeTo=23;
+let currentView='marker';
+let showRawan=true;
+let markerLayer=L.layerGroup().addTo(map);
+let clusterLayer=L.markerClusterGroup({chunkedLoading:true});
+let rawanLayer=L.layerGroup().addTo(map);
+let charts={};
+
+// ─── LOADING OVERLAY ─────────────────────────────────────────────────────────
+function showLoadingState(loading, errMsg=''){
+  let el=document.getElementById('mapLoadingOverlay');
+  if(!el){
+    el=document.createElement('div');
+    el.id='mapLoadingOverlay';
+    el.style.cssText=`position:absolute;inset:0;z-index:999;display:flex;flex-direction:column;
+      align-items:center;justify-content:center;background:rgba(10,12,16,0.8);
+      font-family:'Space Mono',monospace;font-size:12px;color:#8b91a0;gap:10px;`;
+    document.getElementById('map').appendChild(el);
+  }
+  if(!loading&&!errMsg){el.remove();return;}
+  el.innerHTML=errMsg
+    ?`<span style="color:#ff4757;font-size:13px">✕ Gagal konek ke GeoServer</span>
+      <span style="font-size:10px;color:#555d6e;text-align:center;max-width:260px">${errMsg}</span>
+      <button onclick="loadFromGeoServer()" style="margin-top:4px;padding:7px 16px;
+        background:#ff4757;border:none;border-radius:4px;color:#fff;cursor:pointer;
+        font-family:'Space Mono',monospace;font-size:11px;letter-spacing:0.5px">↺ Coba Lagi</button>`
+    :`<div style="width:22px;height:22px;border:2px solid #ff4757;border-top-color:transparent;
+        border-radius:50%;animation:spin .8s linear infinite"></div>
+      <span>Memuat data dari GeoServer...</span>
+      <style>@keyframes spin{to{transform:rotate(360deg)}}</style>`;
+}
+
+// ─── LOAD DATA DARI GEOSERVER ─────────────────────────────────────────────────
+async function loadFromGeoServer(){
+  showLoadingState(true);
+  try {
+    // 1. Fetch titik insiden via WFS
+    const res = await fetch(
+      `${GEO_URL}/wfs?service=WFS&version=2.0.0&request=GetFeature`+
+      `&typeName=waswas:v_insiden_lengkap&outputFormat=application/json&count=500`
+    );
+    if(!res.ok) throw new Error(`HTTP ${res.status} — pastikan GeoServer jalan di port 8080`);
+    const geojson = await res.json();
+
+    incidents = geojson.features.map((f,i)=>{
+      const p = f.properties;
+      const coords = f.geometry?.coordinates || [105.265, -5.42];
+      const jam = p.jam != null ? +p.jam : 0;
+      const bulan = p.bulan != null ? +p.bulan - 1 : 0;
+      return {
+        id: i+1,
+        lat: coords[1],
+        lng: coords[0],
+        category: KODE_MAP[p.kategori_kode] || 'pencurian',
+        area: p.kecamatan_nama || '—',
+        address: p.alamat_lengkap || '—',
+        date: p.waktu_kejadian ? p.waktu_kejadian.slice(0,10) : '—',
+        hour: jam,
+        month: bulan,
+        status: STATUS_MAP[p.status_label] || 'Proses',
+        id_kasus: p.nomor_kasus || `KRM-${String(i+1).padStart(4,'0')}`,
+      };
+    });
+
+    // 2. Load zona rawan via WFS → render sebagai GeoJSON di Leaflet
+    await loadZonaRawan();
+
+    // 3. Load laporan warga (belum terverifikasi) — layer terpisah
+    await loadLaporanWarga();
+
+    showLoadingState(false);
+    buildFilterUI();
+    renderMarkers();
+
+  } catch(err){
+    showLoadingState(false, err.message);
+    console.error('[WASWAS] GeoServer error:', err);
+  }
+}
+
+// ─── LAPORAN WARGA DARI GEOSERVER ─────────────────────────────────────────────
+let laporanWargaLayer = L.layerGroup().addTo(map);
+
+async function loadLaporanWarga(){
+  try {
+    const res = await fetch(
+      `${GEO_URL}/wfs?service=WFS&version=2.0.0&request=GetFeature`+
+      `&typeName=waswas:v_laporan_warga&outputFormat=application/json`
+    );
+    if(!res.ok){
+      console.warn('[WASWAS] Layer laporan warga belum dipublish di GeoServer');
+      return;
+    }
+    const geojson = await res.json();
+    laporanWargaLayer.clearLayers();
+
+    geojson.features.forEach(f=>{
+      const p = f.properties;
+      const coords = f.geometry?.coordinates;
+      if(!coords) return; // skip kalau belum ada titik di peta
+
+      const statusColor = p.status === 'terverifikasi' ? '#2ed573'
+                         : p.status === 'ditolak' ? '#555d6e'
+                         : '#ffd700'; // menunggu
+
+      const marker = L.circleMarker([coords[1], coords[0]], {
+        radius: 8,
+        fillColor: statusColor,
+        color: '#fff',
+        weight: 1.5,
+        fillOpacity: 0.55,
+        dashArray: p.status === 'menunggu' ? '3,3' : null, // putus-putus = belum verifikasi
+      });
+
+      marker.bindPopup(`
+        <div class="popup-inner">
+          <div class="popup-cat" style="color:${statusColor}">LAPORAN WARGA — ${(p.kategori||'').toUpperCase()}</div>
+          <div class="popup-addr">${p.alamat || '—'}</div>
+          <div style="font-size:11px;color:#8b91a0">${p.kecamatan || '—'}</div>
+          <div class="popup-row"><span class="popup-key">ID</span><span class="popup-val">${p.id_laporan}</span></div>
+          <div class="popup-row"><span class="popup-key">Pelapor</span><span class="popup-val">${p.nama_pelapor||'Anonim'}</span></div>
+          <div>
+            <span class="popup-status" style="background:${statusColor}22;color:${statusColor};border:1px solid ${statusColor}55">
+              ${(p.status||'').toUpperCase()}
+            </span>
+          </div>
+        </div>
+      `,{className:'sig-popup'});
+
+      laporanWargaLayer.addLayer(marker);
+    });
+
+  } catch(e){
+    console.warn('[WASWAS] Gagal load laporan warga:', e);
+  }
+}
+
+// ─── ZONA RAWAN DARI GEOSERVER ────────────────────────────────────────────────
+async function loadZonaRawan(){
+  try {
+    const res = await fetch(
+      `${GEO_URL}/wfs?service=WFS&version=2.0.0&request=GetFeature`+
+      `&typeName=waswas:zona_rawan&outputFormat=application/json`
+    );
+    if(!res.ok) return;
+    const geojson = await res.json();
+    const tingkatColors={
+      kritis: {fill:'rgba(220,20,20,0.22)', stroke:'rgba(220,20,20,0.6)'},
+      tinggi: {fill:'rgba(255,50,50,0.18)', stroke:'rgba(255,50,50,0.5)'},
+      sedang: {fill:'rgba(255,127,80,0.15)',stroke:'rgba(255,127,80,0.45)'},
+      rendah: {fill:'rgba(255,215,0,0.12)', stroke:'rgba(255,215,0,0.4)'},
+    };
+    L.geoJSON(geojson,{
+      style: f=>{
+        const col=tingkatColors[f.properties.tingkat]||tingkatColors.rendah;
+        return{color:col.stroke,fillColor:col.fill,fillOpacity:1,weight:1.5,dashArray:'4,4'};
+      },
+      onEachFeature:(f,layer)=>{
+        layer.bindTooltip(
+          `<span style="font-family:'Space Mono';font-size:11px;color:#fff">⚠ ${f.properties.nama}</span>`,
+          {permanent:false,sticky:true}
+        );
+      }
+    }).addTo(rawanLayer);
+  } catch(e){
+    console.warn('[WASWAS] Zona rawan gagal dimuat:', e);
+  }
+}
+
+// ─── ICON FACTORY ────────────────────────────────────────────────────────────
+function makeIcon(cat,size=10){
+  const col=CATEGORIES[cat].color;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${size*2+8}" height="${size*2+8}" viewBox="0 0 ${size*2+8} ${size*2+8}">
+    <circle cx="${size+4}" cy="${size+4}" r="${size}" fill="${col}" fill-opacity="0.25" stroke="${col}" stroke-width="1.5"/>
+    <circle cx="${size+4}" cy="${size+4}" r="${size*0.5}" fill="${col}"/>
+  </svg>`;
+  return L.divIcon({
+    className:'',
+    html:svg,
+    iconSize:[size*2+8,size*2+8],
+    iconAnchor:[size+4,size+4],
+  });
+}
+
+// ─── FILTER ──────────────────────────────────────────────────────────────────
+function filteredData(){
+  return incidents.filter(d=>
+    activeCategories.has(d.category)&&
+    activeMonths.has(d.month)&&
+    activeStatuses.has(d.status)&&
+    d.hour>=timeFrom&&d.hour<=timeTo
+  );
+}
+
+// ─── RENDER MARKERS ──────────────────────────────────────────────────────────
+function renderMarkers(){
+  markerLayer.clearLayers();
+  clusterLayer.clearLayers();
+  const data=filteredData();
+  data.forEach(d=>{
+    const cat=CATEGORIES[d.category];
+    const m=L.marker([d.lat,d.lng],{icon:makeIcon(d.category)});
+    const statusColor=d.status==='Selesai'?'#2ed573':d.status==='Proses'?'#ffd700':'#ff4757';
+    m.bindPopup(`
+      <div class="popup-inner">
+        <div class="popup-cat" style="color:${cat.color}">${cat.label.toUpperCase()}</div>
+        <div class="popup-addr">${d.address}</div>
+        <div style="font-size:11px;color:#8b91a0">${d.area}</div>
+        <div class="popup-row">
+          <span class="popup-key">ID Kasus</span>
+          <span class="popup-val">${d.id_kasus}</span>
+        </div>
+        <div class="popup-row">
+          <span class="popup-key">Tanggal</span>
+          <span class="popup-val">${d.date}</span>
+        </div>
+        <div class="popup-row">
+          <span class="popup-key">Jam</span>
+          <span class="popup-val">${String(d.hour).padStart(2,'0')}:00</span>
+        </div>
+        <div class="popup-row">
+          <span class="popup-key">Kecamatan</span>
+          <span class="popup-val">${d.area}</span>
+        </div>
+        <div>
+          <span class="popup-status" style="background:${statusColor}22;color:${statusColor};border:1px solid ${statusColor}55">${d.status.toUpperCase()}</span>
+        </div>
+      </div>
+    `,{className:'sig-popup'});
+    if(currentView==='marker')markerLayer.addLayer(m);
+    else clusterLayer.addLayer(m);
+  });
+  if(currentView==='cluster'&&!map.hasLayer(clusterLayer))map.addLayer(clusterLayer);
+  renderIncidentList(data);
+  updateStats(data);
+}
+
+// ─── INCIDENT LIST ────────────────────────────────────────────────────────────
+function renderIncidentList(data){
+  const el=document.getElementById('incidentList');
+  document.getElementById('incCount').textContent=data.length;
+  const sorted=[...data].sort((a,b)=>b.id-a.id).slice(0,60);
+  el.innerHTML=sorted.map(d=>{
+    const cat=CATEGORIES[d.category];
+    const sc=d.status==='Selesai'?'#2ed573':d.status==='Proses'?'#ffd700':'#ff4757';
+    return `<div class="incident-item" onclick="flyTo(${d.lat},${d.lng})">
+      <div class="inc-header">
+        <span class="inc-cat" style="color:${cat.color};background:${cat.color}18">${cat.label}</span>
+        <span class="inc-time">${String(d.hour).padStart(2,'0')}:00 • ${d.date.slice(5)}</span>
+      </div>
+      <div class="inc-addr">${d.address}</div>
+      <div class="inc-status">${d.area} &nbsp;·&nbsp; <span style="color:${sc}">${d.status}</span></div>
+    </div>`;
+  }).join('');
+}
+
+function flyTo(lat,lng){
+  map.flyTo([lat,lng],16,{duration:1});
+  switchTab('filter',document.querySelector('.stab'));
+}
+
+// ─── STATS ───────────────────────────────────────────────────────────────────
+function updateStats(data){
+  const total=data.length;
+  const selesai=data.filter(d=>d.status==='Selesai').length;
+  const thisMonth=data.filter(d=>d.month===new Date().getMonth()).length;
+  const areas2={};data.forEach(d=>{areas2[d.area]=(areas2[d.area]||0)+1});
+  const topArea=Object.entries(areas2).sort((a,b)=>b[1]-a[1])[0];
+
+  document.getElementById('statGrid').innerHTML=`
+    <div class="stat-card"><div class="stat-val" style="color:#ff4757">${total}</div><div class="stat-lbl">Total Insiden</div></div>
+    <div class="stat-card"><div class="stat-val" style="color:#2ed573">${selesai}</div><div class="stat-lbl">Kasus Selesai</div></div>
+    <div class="stat-card"><div class="stat-val" style="color:#ffd700">${thisMonth}</div><div class="stat-lbl">Bulan Ini</div></div>
+    <div class="stat-card"><div class="stat-val" style="color:#1e90ff;font-size:14px">${topArea?topArea[0]:'—'}</div><div class="stat-lbl">Paling Rawan</div></div>
+  `;
+
+  const catCounts={};catKeys.forEach(k=>{catCounts[k]=0});
+  data.forEach(d=>catCounts[d.category]++);
+  const mCounts=Array(12).fill(0);
+  data.forEach(d=>mCounts[d.month]++);
+  const hCounts=Array(24).fill(0);
+  data.forEach(d=>hCounts[d.hour]++);
+
+  if(charts.cat){charts.cat.destroy()}
+  if(charts.month){charts.month.destroy()}
+  if(charts.hour){charts.hour.destroy()}
+
+  const catCtx=document.getElementById('catChart').getContext('2d');
+  charts.cat=new Chart(catCtx,{
+    type:'bar',
+    data:{
+      labels:catKeys.map(k=>CATEGORIES[k].label),
+      datasets:[{
+        data:catKeys.map(k=>catCounts[k]),
+        backgroundColor:catKeys.map(k=>CATEGORIES[k].color+'99'),
+        borderColor:catKeys.map(k=>CATEGORIES[k].color),
+        borderWidth:1,borderRadius:2,
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{color:'#555d6e',font:{size:10},maxRotation:35},grid:{color:'rgba(255,255,255,0.04)'},border:{color:'#252a35'}},
+        y:{ticks:{color:'#555d6e',font:{size:10}},grid:{color:'rgba(255,255,255,0.04)'},border:{color:'#252a35'}},
+      }
+    }
+  });
+
+  const mCtx=document.getElementById('monthChart').getContext('2d');
+  charts.month=new Chart(mCtx,{
+    type:'line',
+    data:{
+      labels:MONTHS,
+      datasets:[{
+        data:mCounts,
+        borderColor:'#ff4757',backgroundColor:'rgba(255,71,87,0.08)',
+        fill:true,tension:0.4,pointRadius:3,pointBackgroundColor:'#ff4757',borderWidth:1.5,
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{color:'#555d6e',font:{size:10}},grid:{color:'rgba(255,255,255,0.04)'},border:{color:'#252a35'}},
+        y:{ticks:{color:'#555d6e',font:{size:10}},grid:{color:'rgba(255,255,255,0.04)'},border:{color:'#252a35'}},
+      }
+    }
+  });
+
+  const hCtx=document.getElementById('hourChart').getContext('2d');
+  const hourColors=hCounts.map((_,i)=>i>=22||i<=4?'rgba(255,71,87,0.75)':i>=5&&i<=11?'rgba(255,215,0,0.7)':'rgba(30,144,255,0.7)');
+  charts.hour=new Chart(hCtx,{
+    type:'bar',
+    data:{
+      labels:Array.from({length:24},(_,i)=>String(i).padStart(2,'0')),
+      datasets:[{data:hCounts,backgroundColor:hourColors,borderWidth:0,borderRadius:2}]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{color:'#555d6e',font:{size:9},maxRotation:0,autoSkip:false},grid:{color:'rgba(255,255,255,0.04)'},border:{color:'#252a35'}},
+        y:{ticks:{color:'#555d6e',font:{size:10}},grid:{color:'rgba(255,255,255,0.04)'},border:{color:'#252a35'}},
+      }
+    }
+  });
+}
+
+// ─── FILTER CONTROLS ─────────────────────────────────────────────────────────
+function buildFilterUI(){
+  // categories
+  const cc=document.getElementById('catChips');
+  catKeys.forEach(k=>{
+    const c=CATEGORIES[k];
+    const el=document.createElement('div');
+    el.className=`chip active cat-${k}`;
+    el.textContent=c.label;
+    el.dataset.key=k;
+    el.onclick=()=>{
+      if(activeCategories.has(k)){activeCategories.delete(k);el.classList.remove('active')}
+      else{activeCategories.add(k);el.classList.add('active')}
+      renderMarkers();
+    };
+    cc.appendChild(el);
+  });
+
+  // months
+  const mc=document.getElementById('monthChips');
+  MONTHS.forEach((m,i)=>{
+    const el=document.createElement('div');
+    el.className='chip active';
+    el.textContent=m;
+    el.onclick=()=>{
+      if(activeMonths.has(i)){activeMonths.delete(i);el.classList.remove('active')}
+      else{activeMonths.add(i);el.classList.add('active')}
+      renderMarkers();
+    };
+    mc.appendChild(el);
+  });
+
+  // statuses
+  const sc=document.getElementById('statusChips');
+  STATUSES.forEach(s=>{
+    const el=document.createElement('div');
+    el.className='chip active';el.textContent=s;
+    el.onclick=()=>{
+      if(activeStatuses.has(s)){activeStatuses.delete(s);el.classList.remove('active')}
+      else{activeStatuses.add(s);el.classList.add('active')}
+      renderMarkers();
+    };
+    sc.appendChild(el);
+  });
+
+  // legend
+  const li=document.getElementById('legendItems');
+  catKeys.forEach(k=>{
+    const c=CATEGORIES[k];
+    const cnt=incidents.filter(d=>d.category===k).length;
+    li.innerHTML+=`<div class="legend-item">
+      <div class="legend-dot" style="background:${c.color}"></div>
+      <span class="legend-label">${c.label}</span>
+      <span class="legend-count">${cnt}</span>
+    </div>`;
+  });
+}
+
+function updateTimeFilter(){
+  timeFrom=+document.getElementById('timeFrom').value;
+  timeTo=+document.getElementById('timeTo').value;
+  if(timeFrom>timeTo){timeTo=timeFrom;document.getElementById('timeTo').value=timeTo}
+  document.getElementById('timeFromVal').textContent=String(timeFrom).padStart(2,'0')+':00';
+  document.getElementById('timeToVal').textContent=String(timeTo).padStart(2,'0')+':00';
+  renderMarkers();
+}
+
+// ─── VIEW TOGGLE ─────────────────────────────────────────────────────────────
+function setView(v,btn){
+  currentView=v;
+  document.querySelectorAll('.vtbtn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  map.removeLayer(markerLayer);
+  if(map.hasLayer(clusterLayer))map.removeLayer(clusterLayer);
+  markerLayer=L.layerGroup();
+  if(v==='marker'||v==='heatmap'){markerLayer.addTo(map)}
+  renderMarkers();
+}
+
+function toggleRawanLayer(){
+  showRawan=!showRawan;
+  const btn=document.getElementById('toggleRawan');
+  if(showRawan){rawanLayer.addTo(map);btn.classList.add('active')}
+  else{map.removeLayer(rawanLayer);btn.classList.remove('active')}
+}
+
+let showLaporanWarga=true;
+function toggleLaporanWargaLayer(){
+  showLaporanWarga=!showLaporanWarga;
+  const btn=document.getElementById('toggleLaporanWarga');
+  if(showLaporanWarga){laporanWargaLayer.addTo(map);btn.classList.add('active')}
+  else{map.removeLayer(laporanWargaLayer);btn.classList.remove('active')}
+}
+
+// ─── TAB SWITCH ──────────────────────────────────────────────────────────────
+function switchTab(id,el){
+  document.querySelectorAll('.stab').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.sidebar-panel').forEach(p=>p.classList.remove('active'));
+  if(el)el.classList.add('active');
+  else document.querySelector('.stab').classList.add('active');
+  const panel=document.getElementById('tab-'+id);
+  if(panel)panel.classList.add('active');
+}
+
+// ─── CLOCK ───────────────────────────────────────────────────────────────────
+function updateClock(){
+  const now=new Date();
+  document.getElementById('clockEl').textContent=now.toLocaleString('id-ID',{
+    day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'
+  });
+}
+setInterval(updateClock,1000);updateClock();
+
+// ─── BOOT ────────────────────────────────────────────────────────────────────
+loadFromGeoServer();
+</script>
+</body>
+</html>

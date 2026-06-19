@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WASWAS — Laporan Warga</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#09090b;--bg2:#111114;--bg3:#18181c;--bg4:#1f1f24;
+  --border:#27272a;--border2:#3f3f46;
+  --text:#fafafa;--text2:#a1a1aa;--text3:#52525b;
+  --red:#ef4444;--orange:#f97316;--yellow:#eab308;
+  --green:#22c55e;--blue:#3b82f6;--purple:#a855f7;
+  --accent:#ef4444;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif}
+
+/* TOPBAR */
+nav{
+  position:sticky;top:0;z-index:200;
+  background:rgba(9,9,11,0.9);backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 28px;height:52px;gap:12px;
+}
+.logo{font-family:'Space Mono',monospace;font-size:14px;font-weight:700;letter-spacing:3px;color:var(--text)}
+.logo em{color:var(--accent);font-style:normal}
+.nav-sep{width:1px;height:18px;background:var(--border2)}
+.nav-links{display:flex;gap:2px}
+.nav-link{
+  padding:5px 12px;border-radius:6px;font-size:13px;font-weight:400;
+  color:var(--text2);text-decoration:none;transition:all .15s;cursor:pointer;border:none;background:none;
+}
+.nav-link:hover{color:var(--text);background:var(--bg3)}
+.nav-link.active{color:var(--text);background:var(--bg3)}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.pulse-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:pulse 2s ease infinite}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(239,68,68,.4)}50%{opacity:.7;box-shadow:0 0 0 5px rgba(239,68,68,0)}}
+.badge-live{font-size:11px;font-family:'Space Mono',monospace;color:var(--accent);letter-spacing:.5px}
+
+/* LAYOUT */
+.page{display:grid;grid-template-columns:1fr 420px;min-height:calc(100vh - 52px);gap:0}
+.left{padding:32px 36px;overflow-y:auto;border-right:1px solid var(--border)}
+.right{padding:24px;overflow-y:auto;background:var(--bg2)}
+
+/* SECTION */
+.section-header{margin-bottom:24px}
+.section-eyebrow{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--text3);margin-bottom:6px}
+.section-title{font-size:22px;font-weight:600;line-height:1.2}
+.section-desc{font-size:13px;color:var(--text2);margin-top:6px;line-height:1.6}
+
+/* FORM */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-full{grid-column:1/-1}
+.field{display:flex;flex-direction:column;gap:6px}
+.label{font-size:12px;font-weight:500;color:var(--text2);letter-spacing:.3px}
+.label span{color:var(--accent)}
+input,select,textarea{
+  background:var(--bg3);border:1px solid var(--border);
+  color:var(--text);border-radius:8px;
+  padding:10px 14px;font-size:13px;font-family:'DM Sans',sans-serif;
+  transition:border-color .15s;outline:none;width:100%;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--border2);box-shadow:0 0 0 3px rgba(239,68,68,.08)}
+input::placeholder,textarea::placeholder{color:var(--text3)}
+select option{background:var(--bg3)}
+textarea{resize:vertical;min-height:80px;line-height:1.5}
+
+/* MAP PICKER */
+.map-picker-wrap{position:relative;border-radius:8px;overflow:hidden;border:1px solid var(--border)}
+#mapPicker{height:200px;width:100%;cursor:crosshair}
+.map-picker-hint{
+  position:absolute;top:8px;left:50%;transform:translateX(-50%);
+  background:rgba(9,9,11,.85);backdrop-filter:blur(8px);
+  border:1px solid var(--border2);border-radius:20px;
+  font-size:11px;font-family:'Space Mono',monospace;color:var(--text2);
+  padding:4px 12px;pointer-events:none;white-space:nowrap;z-index:10;
+  transition:opacity .3s;
+}
+.map-picker-hint.hidden{opacity:0}
+.coords-display{
+  display:flex;gap:8px;margin-top:6px;
+}
+.coord-pill{
+  flex:1;background:var(--bg3);border:1px solid var(--border);
+  border-radius:6px;padding:6px 10px;
+  font-family:'Space Mono',monospace;font-size:11px;color:var(--text3);
+}
+.coord-pill span{color:var(--text2)}
+
+/* SUBMIT BTN */
+.btn-submit{
+  width:100%;padding:13px;border-radius:10px;
+  background:var(--accent);border:none;
+  color:#fff;font-size:14px;font-weight:600;font-family:'DM Sans',sans-serif;
+  cursor:pointer;transition:all .15s;margin-top:4px;
+  letter-spacing:.3px;
+}
+.btn-submit:hover{background:#dc2626;transform:translateY(-1px);box-shadow:0 4px 20px rgba(239,68,68,.25)}
+.btn-submit:active{transform:translateY(0)}
+.btn-submit:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+
+/* TOAST */
+.toast{
+  position:fixed;bottom:24px;right:24px;z-index:9999;
+  background:var(--bg3);border:1px solid var(--border2);
+  border-radius:10px;padding:14px 18px;
+  font-size:13px;color:var(--text);
+  box-shadow:0 8px 32px rgba(0,0,0,.5);
+  display:flex;align-items:center;gap:10px;
+  transform:translateY(80px);opacity:0;
+  transition:all .3s cubic-bezier(.34,1.56,.64,1);
+  max-width:320px;
+}
+.toast.show{transform:translateY(0);opacity:1}
+.toast-icon{font-size:18px}
+
+/* RIGHT PANEL — STATS */
+.stats-head{margin-bottom:20px}
+.kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:20px}
+.kpi{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:14px;position:relative;overflow:hidden}
+.kpi::after{content:'';position:absolute;top:-20px;right:-20px;width:60px;height:60px;border-radius:50%;background:currentColor;opacity:.04}
+.kpi-val{font-family:'Space Mono',monospace;font-size:24px;font-weight:700;line-height:1}
+.kpi-label{font-size:11px;color:var(--text3);margin-top:4px;text-transform:uppercase;letter-spacing:.5px}
+
+/* LAPORAN LIST */
+.list-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.list-title{font-size:13px;font-weight:500;color:var(--text2)}
+.list-count{font-family:'Space Mono',monospace;font-size:11px;color:var(--text3)}
+
+.report-item{
+  background:var(--bg3);border:1px solid var(--border);
+  border-radius:10px;padding:12px 14px;margin-bottom:8px;
+  display:flex;gap:12px;align-items:flex-start;
+  animation:slideIn .3s ease;
+}
+@keyframes slideIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.report-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:5px}
+.report-body{flex:1;min-width:0}
+.report-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:3px}
+.report-cat{font-size:12px;font-weight:600}
+.report-time{font-family:'Space Mono',monospace;font-size:10px;color:var(--text3);white-space:nowrap}
+.report-addr{font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.report-desc{font-size:11px;color:var(--text3);margin-top:3px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+
+/* CHART */
+.chart-card{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:12px}
+.chart-label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.8px;margin-bottom:12px;font-family:'Space Mono',monospace}
+
+/* CAT BAR */
+.cat-bars{display:flex;flex-direction:column;gap:8px}
+.cat-bar-item{display:grid;grid-template-columns:80px 1fr 28px;gap:8px;align-items:center}
+.cat-name{font-size:11px;color:var(--text2);text-align:right}
+.cat-track{background:var(--bg4);border-radius:3px;height:6px;overflow:hidden}
+.cat-fill{height:100%;border-radius:3px;transition:width .6s cubic-bezier(.4,0,.2,1)}
+.cat-num{font-family:'Space Mono',monospace;font-size:11px;color:var(--text3);text-align:right}
+
+/* EMPTY STATE */
+.empty{text-align:center;padding:32px 16px;color:var(--text3)}
+.empty-icon{font-size:32px;margin-bottom:8px}
+.empty-text{font-size:12px}
+
+/* TABS */
+.tabs{display:flex;gap:2px;margin-bottom:16px;background:var(--bg3);border-radius:8px;padding:3px}
+.tab{flex:1;padding:7px 10px;border-radius:6px;font-size:12px;font-weight:500;
+  background:none;border:none;color:var(--text3);cursor:pointer;transition:all .15s}
+.tab.active{background:var(--bg4);color:var(--text)}
+.tab:hover:not(.active){color:var(--text2)}
+.tab-panel{display:none}.tab-panel.active{display:block}
+
+/* VERIF BADGE */
+.verif{display:inline-flex;align-items:center;gap:4px;font-size:10px;
+  padding:2px 7px;border-radius:4px;font-family:'Space Mono',monospace;margin-top:4px}
+.verif.menunggu{background:rgba(234,179,8,.1);color:#eab308;border:1px solid rgba(234,179,8,.2)}
+.verif.terverifikasi{background:rgba(34,197,94,.1);color:#22c55e;border:1px solid rgba(34,197,94,.2)}
+
+/* scrollbar */
+.left::-webkit-scrollbar,.right::-webkit-scrollbar{width:3px}
+.left::-webkit-scrollbar-thumb,.right::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* LEAFLET DARK */
+.leaflet-container{background:#18181c!important}
+.leaflet-control-zoom a{background:var(--bg3)!important;color:var(--text)!important;border-color:var(--border)!important}
+.leaflet-control-attribution{background:rgba(9,9,11,.7)!important;color:var(--text3)!important}
+.leaflet-popup-content-wrapper{background:var(--bg2)!important;border:1px solid var(--border2)!important;color:var(--text)!important;border-radius:8px!important;box-shadow:0 8px 24px rgba(0,0,0,.4)!important}
+.leaflet-popup-tip{background:var(--bg2)!important}
+.leaflet-popup-content{margin:10px 14px!important;font-size:12px!important;color:var(--text2)!important}
+
+@media(max-width:900px){
+  .page{grid-template-columns:1fr}
+  .right{border-top:1px solid var(--border)}
+  nav .nav-links{display:none}
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">WAS<em>WAS</em></div>
+  <div class="nav-sep"></div>
+  <div class="nav-links">
+    <a class="nav-link" href="sig-keamanan.html">Peta Utama</a>
+    <a class="nav-link active">Laporan Warga</a>
+    <a class="nav-link">Statistik</a>
+    <a class="nav-link">Tentang</a>
+  </div>
+  <div class="nav-right">
+    <div class="pulse-dot"></div>
+    <span class="badge-live" id="liveCount">0 laporan hari ini</span>
+  </div>
+</nav>
+
+<div class="page">
+
+  <!-- KIRI: FORM -->
+  <div class="left">
+    <div class="section-header">
+      <div class="section-eyebrow">Partisipasi Warga</div>
+      <div class="section-title">Laporkan Kejadian</div>
+      <div class="section-desc">Laporan Anda membantu pemetaan keamanan kota. Data akan diverifikasi sebelum ditampilkan di peta publik. Identitas pelapor dijaga kerahasiaannya.</div>
+    </div>
+
+    <form id="reportForm" onsubmit="submitForm(event)">
+      <div class="form-grid">
+
+        <!-- Kategori -->
+        <div class="field">
+          <label class="label">Kategori Kejadian <span>*</span></label>
+          <select id="f_kategori" required>
+            <option value="">Pilih kategori...</option>
+            <option value="pencurian">🟠 Pencurian / Curanmor</option>
+            <option value="perampokan">🔵 Perampokan / Jambret</option>
+            <option value="penganiayaan">🟣 Penganiayaan / KDRT</option>
+            <option value="penipuan">🟡 Penipuan / Scam</option>
+            <option value="narkoba">🟢 Narkoba</option>
+            <option value="pembunuhan">🔴 Pembunuhan / Kekerasan Berat</option>
+            <option value="lainnya">⚪ Lainnya</option>
+          </select>
+        </div>
+
+        <!-- Waktu -->
+        <div class="field">
+          <label class="label">Waktu Kejadian <span>*</span></label>
+          <input type="datetime-local" id="f_waktu" required>
+        </div>
+
+        <!-- Alamat -->
+        <div class="field form-full">
+          <label class="label">Alamat Kejadian <span>*</span></label>
+          <input type="text" id="f_alamat" placeholder="Contoh: Jl. Ahmad Yani No. 12, Tanjung Karang" required>
+        </div>
+
+        <!-- Kecamatan -->
+        <div class="field">
+          <label class="label">Kecamatan <span>*</span></label>
+          <select id="f_kecamatan" required>
+            <option value="">Pilih kecamatan...</option>
+            <option>Teluk Betung Selatan</option>
+            <option>Teluk Betung Utara</option>
+            <option>Teluk Betung Barat</option>
+            <option>Tanjung Karang Pusat</option>
+            <option>Tanjung Karang Timur</option>
+            <option>Tanjung Karang Barat</option>
+            <option>Rajabasa</option>
+            <option>Kedaton</option>
+            <option>Way Halim</option>
+            <option>Sukarame</option>
+            <option>Kemiling</option>
+            <option>Panjang</option>
+            <option>Labuhan Ratu</option>
+            <option>Langkapura</option>
+            <option>Bumi Waras</option>
+            <option>Enggal</option>
+            <option>Sukabumi</option>
+          </select>
+        </div>
+
+        <!-- Waktu kejadian (jam) -->
+        <div class="field">
+          <label class="label">Perkiraan Jam</label>
+          <select id="f_jam">
+            <option value="">Tidak tahu</option>
+            <option value="dini_hari">Dini hari (00–05)</option>
+            <option value="pagi">Pagi (06–11)</option>
+            <option value="siang">Siang (12–16)</option>
+            <option value="sore">Sore (17–18)</option>
+            <option value="malam">Malam (19–23)</option>
+          </select>
+        </div>
+
+        <!-- Pin peta -->
+        <div class="field form-full">
+          <label class="label">Pin Lokasi di Peta <span style="color:var(--text3);font-weight:400">(klik untuk tandai)</span></label>
+          <div class="map-picker-wrap">
+            <div id="mapPicker"></div>
+            <div class="map-picker-hint" id="mapHint">👆 Klik peta untuk menandai lokasi kejadian</div>
+          </div>
+          <div class="coords-display">
+            <div class="coord-pill">Lat: <span id="dispLat">—</span></div>
+            <div class="coord-pill">Lng: <span id="dispLng">—</span></div>
+          </div>
+        </div>
+
+        <!-- Deskripsi -->
+        <div class="field form-full">
+          <label class="label">Deskripsi Singkat <span>*</span></label>
+          <textarea id="f_deskripsi" rows="3" placeholder="Ceritakan apa yang terjadi secara singkat..." required></textarea>
+        </div>
+
+        <!-- Korban -->
+        <div class="field">
+          <label class="label">Jumlah Korban</label>
+          <input type="number" id="f_korban" min="0" max="99" value="0" placeholder="0">
+        </div>
+
+        <!-- Kerugian -->
+        <div class="field">
+          <label class="label">Estimasi Kerugian (Rp)</label>
+          <input type="number" id="f_kerugian" min="0" placeholder="0" step="50000">
+        </div>
+
+        <!-- Nama (opsional) -->
+        <div class="field">
+          <label class="label">Nama Pelapor <span style="color:var(--text3);font-weight:400">(opsional)</span></label>
+          <input type="text" id="f_nama" placeholder="Anonim jika dikosongkan">
+        </div>
+
+        <!-- Nomor WA (opsional) -->
+        <div class="field">
+          <label class="label">No. WhatsApp <span style="color:var(--text3);font-weight:400">(opsional)</span></label>
+          <input type="tel" id="f_wa" placeholder="Untuk konfirmasi laporan">
+        </div>
+
+        <!-- Submit -->
+        <div class="form-full">
+          <button type="submit" class="btn-submit" id="submitBtn">
+            Kirim Laporan →
+          </button>
+          <p style="font-size:11px;color:var(--text3);margin-top:10px;text-align:center;line-height:1.5">
+            Dengan mengirim laporan, Anda menyetujui data digunakan untuk kepentingan keamanan publik.<br>
+            Laporan palsu dapat dikenakan sanksi hukum.
+          </p>
+        </div>
+
+      </div>
+    </form>
+  </div>
+
+  <!-- KANAN: STATISTIK -->
+  <div class="right">
+    <div class="stats-head">
+      <div class="section-eyebrow">Statistik Laporan Masuk</div>
+    </div>
+
+    <!-- KPI -->
+    <div class="kpi-grid">
+      <div class="kpi" style="color:var(--red)">
+        <div class="kpi-val" id="kTotal" style="color:var(--red)">0</div>
+        <div class="kpi-label">Total Laporan</div>
+      </div>
+      <div class="kpi" style="color:var(--yellow)">
+        <div class="kpi-val" id="kHari" style="color:var(--yellow)">0</div>
+        <div class="kpi-label">Hari Ini</div>
+      </div>
+      <div class="kpi" style="color:var(--orange)">
+        <div class="kpi-val" id="kMenunggu" style="color:var(--orange)">0</div>
+        <div class="kpi-label">Menunggu Verif</div>
+      </div>
+      <div class="kpi" style="color:var(--green)">
+        <div class="kpi-val" id="kVerif" style="color:var(--green)">0</div>
+        <div class="kpi-label">Terverifikasi</div>
+      </div>
+    </div>
+
+    <!-- TABS -->
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('tab-kategori',this)">Per Kategori</button>
+      <button class="tab" onclick="switchTab('tab-laporan',this)">Laporan Masuk</button>
+      <button class="tab" onclick="switchTab('tab-chart',this)">Tren</button>
+    </div>
+
+    <!-- TAB 1: Per Kategori -->
+    <div class="tab-panel active" id="tab-kategori">
+      <div class="chart-card">
+        <div class="chart-label">Jumlah laporan per kategori</div>
+        <div class="cat-bars" id="catBars">
+          <div class="empty"><div class="empty-icon">📭</div><div class="empty-text">Belum ada laporan masuk</div></div>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-label">Distribusi kecamatan</div>
+        <div class="cat-bars" id="kecBars">
+          <div class="empty"><div class="empty-icon">🗺️</div><div class="empty-text">Belum ada data wilayah</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: Daftar Laporan -->
+    <div class="tab-panel" id="tab-laporan">
+      <div class="list-header">
+        <span class="list-title">Laporan terbaru</span>
+        <span class="list-count" id="listCount">0 laporan</span>
+      </div>
+      <div id="reportList">
+        <div class="empty"><div class="empty-icon">📋</div><div class="empty-text">Belum ada laporan masuk</div></div>
+      </div>
+    </div>
+
+    <!-- TAB 3: Tren Chart -->
+    <div class="tab-panel" id="tab-chart">
+      <div class="chart-card">
+        <div class="chart-label">Laporan per jam (hari ini)</div>
+        <canvas id="hourChart" height="120"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-label">Tren 7 hari terakhir</div>
+        <canvas id="weekChart" height="120"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <span class="toast-icon" id="toastIcon">✅</span>
+  <div>
+    <div style="font-weight:500;font-size:13px" id="toastTitle">Laporan terkirim!</div>
+    <div style="font-size:12px;color:var(--text3);margin-top:2px" id="toastMsg">Terima kasih, laporan Anda sedang diverifikasi.</div>
+  </div>
+</div>
+
+<script>
+// ─── DATA STORE ───────────────────────────────────────────────
+const CATS = {
+  pencurian:   {label:'Pencurian',   color:'#f97316'},
+  perampokan:  {label:'Perampokan',  color:'#3b82f6'},
+  penganiayaan:{label:'Penganiayaan',color:'#a855f7'},
+  penipuan:    {label:'Penipuan',    color:'#eab308'},
+  narkoba:     {label:'Narkoba',     color:'#22c55e'},
+  pembunuhan:  {label:'Pembunuhan',  color:'#ef4444'},
+  lainnya:     {label:'Lainnya',     color:'#71717a'},
+};
+
+// Seed data awal (simulasi laporan yang sudah masuk)
+let reports = JSON.parse(localStorage.getItem('waswas_reports') || 'null') || [
+  {id:'RPT-001',kategori:'pencurian',alamat:'Jl. Sudirman No. 45',kecamatan:'Tanjung Karang Pusat',waktu:'2024-11-15T14:30',jam:'siang',deskripsi:'Motor Honda Beat warna hitam dicuri saat parkir di depan minimarket.',korban:1,kerugian:15000000,nama:'Anonim',lat:-5.4240,lng:105.2601,status:'terverifikasi',created:new Date().toISOString()},
+  {id:'RPT-002',kategori:'perampokan',alamat:'Jl. ZA Pagar Alam',kecamatan:'Rajabasa',waktu:'2024-11-15T20:10',jam:'malam',deskripsi:'Penjambretan tas dari dalam ojek online, pelaku menggunakan motor dua orang.',korban:1,kerugian:3500000,nama:'Anonim',lat:-5.3741,lng:105.2488,status:'menunggu',created:new Date().toISOString()},
+  {id:'RPT-003',kategori:'penipuan',alamat:'Online / tidak diketahui',kecamatan:'Way Halim',waktu:'2024-11-14T11:00',jam:'pagi',deskripsi:'Penipuan transfer online modus kirim barang, korban sudah transfer tapi barang tidak ada.',korban:1,kerugian:2200000,nama:'Bu Rina',lat:-5.3950,lng:105.2770,status:'terverifikasi',created:new Date(Date.now()-86400000).toISOString()},
+  {id:'RPT-004',kategori:'pencurian',alamat:'Jl. Imam Bonjol No. 7',kecamatan:'Teluk Betung Selatan',waktu:'2024-11-13T03:20',jam:'dini_hari',deskripsi:'Pencurian dengan pemberatan, masuk lewat jendela belakang rumah.',korban:0,kerugian:8000000,nama:'Pak Dedi',lat:-5.4481,lng:105.2735,status:'terverifikasi',created:new Date(Date.now()-172800000).toISOString()},
+  {id:'RPT-005',kategori:'penganiayaan',alamat:'Pasar Cimeng, Teluk Betung',kecamatan:'Teluk Betung Selatan',waktu:'2024-11-12T17:45',jam:'sore',deskripsi:'Perkelahian antar kelompok di area pasar, ada yang terluka.',korban:2,kerugian:0,nama:'Anonim',lat:-5.4490,lng:105.2750,status:'menunggu',created:new Date(Date.now()-259200000).toISOString()},
+];
+
+function saveReports(){localStorage.setItem('waswas_reports',JSON.stringify(reports))}
+
+// ─── MAP PICKER ───────────────────────────────────────────────
+const mapPicker = L.map('mapPicker',{zoomControl:true,attributionControl:false})
+  .setView([-5.42,105.265],13);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png').addTo(mapPicker);
+
+let pinMarker = null;
+let pickedLat = null, pickedLng = null;
+
+mapPicker.on('click', e => {
+  pickedLat = +e.latlng.lat.toFixed(5);
+  pickedLng = +e.latlng.lng.toFixed(5);
+  document.getElementById('dispLat').textContent = pickedLat;
+  document.getElementById('dispLng').textContent = pickedLng;
+  document.getElementById('mapHint').classList.add('hidden');
+  if(pinMarker) mapPicker.removeLayer(pinMarker);
+  pinMarker = L.circleMarker([pickedLat,pickedLng],{
+    radius:9,fillColor:'#ef4444',color:'#fff',weight:2,fillOpacity:0.9
+  }).addTo(mapPicker);
+});
+
+// ─── FORM SUBMIT ──────────────────────────────────────────────
+function submitForm(e){
+  e.preventDefault();
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.textContent = 'Mengirim...';
+
+  setTimeout(() => {
+    const now = new Date();
+    const newReport = {
+      id: 'RPT-' + String(reports.length + 1).padStart(3,'0'),
+      kategori: document.getElementById('f_kategori').value,
+      alamat: document.getElementById('f_alamat').value,
+      kecamatan: document.getElementById('f_kecamatan').value,
+      waktu: document.getElementById('f_waktu').value,
+      jam: document.getElementById('f_jam').value,
+      deskripsi: document.getElementById('f_deskripsi').value,
+      korban: +document.getElementById('f_korban').value || 0,
+      kerugian: +document.getElementById('f_kerugian').value || 0,
+      nama: document.getElementById('f_nama').value || 'Anonim',
+      lat: pickedLat,
+      lng: pickedLng,
+      status: 'menunggu',
+      created: now.toISOString(),
+    };
+
+    reports.unshift(newReport);
+    saveReports();
+    renderAll();
+
+    // Reset form
+    e.target.reset();
+    if(pinMarker){mapPicker.removeLayer(pinMarker);pinMarker=null}
+    pickedLat=null;pickedLng=null;
+    document.getElementById('dispLat').textContent='—';
+    document.getElementById('dispLng').textContent='—';
+    document.getElementById('mapHint').classList.remove('hidden');
+
+    btn.disabled = false;
+    btn.textContent = 'Kirim Laporan →';
+    showToast('✅','Laporan Terkirim!','Terima kasih, laporan #'+newReport.id+' sedang diverifikasi.','success');
+  }, 800);
+}
+
+// ─── RENDER ALL ───────────────────────────────────────────────
+function renderAll(){
+  renderKPIs();
+  renderCatBars();
+  renderKecBars();
+  renderList();
+  renderCharts();
+  updateLiveCount();
+}
+
+function renderKPIs(){
+  const today = new Date().toDateString();
+  const total = reports.length;
+  const hari = reports.filter(r => new Date(r.created).toDateString() === today).length;
+  const menunggu = reports.filter(r => r.status === 'menunggu').length;
+  const verif = reports.filter(r => r.status === 'terverifikasi').length;
+  animCount('kTotal', +document.getElementById('kTotal').textContent, total);
+  animCount('kHari', +document.getElementById('kHari').textContent, hari);
+  animCount('kMenunggu', +document.getElementById('kMenunggu').textContent, menunggu);
+  animCount('kVerif', +document.getElementById('kVerif').textContent, verif);
+}
+
+function animCount(id, from, to){
+  const el = document.getElementById(id);
+  const dur = 400, steps = 20, inc = (to - from) / steps;
+  let cur = from, s = 0;
+  const t = setInterval(() => {
+    cur += inc; s++;
+    el.textContent = Math.round(cur);
+    if(s >= steps){ el.textContent = to; clearInterval(t); }
+  }, dur / steps);
+}
+
+function renderCatBars(){
+  const counts = {};
+  Object.keys(CATS).forEach(k => counts[k] = 0);
+  reports.forEach(r => { if(counts[r.kategori] !== undefined) counts[r.kategori]++; });
+  const max = Math.max(1, ...Object.values(counts));
+  const el = document.getElementById('catBars');
+  const sorted = Object.entries(counts).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
+  if(!sorted.length){
+    el.innerHTML='<div class="empty"><div class="empty-icon">📭</div><div class="empty-text">Belum ada laporan</div></div>';
+    return;
+  }
+  el.innerHTML = sorted.map(([k,v]) => `
+    <div class="cat-bar-item">
+      <div class="cat-name">${CATS[k].label}</div>
+      <div class="cat-track"><div class="cat-fill" style="width:${(v/max*100).toFixed(1)}%;background:${CATS[k].color}"></div></div>
+      <div class="cat-num">${v}</div>
+    </div>`).join('');
+}
+
+function renderKecBars(){
+  const counts = {};
+  reports.forEach(r => { counts[r.kecamatan] = (counts[r.kecamatan]||0) + 1; });
+  const max = Math.max(1, ...Object.values(counts));
+  const el = document.getElementById('kecBars');
+  const sorted = Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,7);
+  if(!sorted.length){
+    el.innerHTML='<div class="empty"><div class="empty-icon">🗺️</div><div class="empty-text">Belum ada data</div></div>';
+    return;
+  }
+  el.innerHTML = sorted.map(([k,v]) => `
+    <div class="cat-bar-item">
+      <div class="cat-name" style="font-size:10px">${k.split(' ').slice(-1)[0]}</div>
+      <div class="cat-track"><div class="cat-fill" style="width:${(v/max*100).toFixed(1)}%;background:#3b82f6"></div></div>
+      <div class="cat-num">${v}</div>
+    </div>`).join('');
+}
+
+function renderList(){
+  const el = document.getElementById('reportList');
+  document.getElementById('listCount').textContent = reports.length + ' laporan';
+  if(!reports.length){
+    el.innerHTML='<div class="empty"><div class="empty-icon">📋</div><div class="empty-text">Belum ada laporan</div></div>';
+    return;
+  }
+  el.innerHTML = reports.slice(0,20).map(r => {
+    const cat = CATS[r.kategori] || CATS.lainnya;
+    const d = new Date(r.created);
+    const tstr = d.toLocaleDateString('id-ID',{day:'2-digit',month:'short'}) + ' ' + d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+    return `<div class="report-item">
+      <div class="report-dot" style="background:${cat.color}"></div>
+      <div class="report-body">
+        <div class="report-top">
+          <span class="report-cat" style="color:${cat.color}">${cat.label}</span>
+          <span class="report-time">${tstr}</span>
+        </div>
+        <div class="report-addr">${r.alamat} · ${r.kecamatan}</div>
+        <div class="report-desc">${r.deskripsi}</div>
+        <span class="verif ${r.status}">● ${r.status === 'menunggu' ? 'Menunggu verifikasi' : 'Terverifikasi'}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+let hourChartInst = null, weekChartInst = null;
+function renderCharts(){
+  // Jam hari ini
+  const today = new Date().toDateString();
+  const hourData = Array(24).fill(0);
+  reports.filter(r => new Date(r.created).toDateString() === today)
+    .forEach(r => { const h = new Date(r.created).getHours(); hourData[h]++; });
+
+  const hCtx = document.getElementById('hourChart').getContext('2d');
+  if(hourChartInst) hourChartInst.destroy();
+  hourChartInst = new Chart(hCtx, {
+    type:'bar',
+    data:{
+      labels: Array.from({length:24},(_,i)=>String(i).padStart(2,'0')),
+      datasets:[{data:hourData,backgroundColor:'rgba(239,68,68,.6)',borderRadius:3,borderWidth:0}]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{color:'#52525b',font:{size:9}},grid:{color:'rgba(255,255,255,.04)'},border:{color:'#27272a'}},
+        y:{ticks:{color:'#52525b',font:{size:10},stepSize:1},grid:{color:'rgba(255,255,255,.04)'},border:{color:'#27272a'}},
+      }
+    }
+  });
+
+  // 7 hari
+  const days7 = [], labels7 = [];
+  for(let i=6;i>=0;i--){
+    const d = new Date(); d.setDate(d.getDate()-i);
+    const ds = d.toDateString();
+    labels7.push(d.toLocaleDateString('id-ID',{day:'2-digit',month:'short'}));
+    days7.push(reports.filter(r => new Date(r.created).toDateString() === ds).length);
+  }
+  const wCtx = document.getElementById('weekChart').getContext('2d');
+  if(weekChartInst) weekChartInst.destroy();
+  weekChartInst = new Chart(wCtx, {
+    type:'line',
+    data:{
+      labels:labels7,
+      datasets:[{data:days7,borderColor:'#f97316',backgroundColor:'rgba(249,115,22,.08)',
+        fill:true,tension:.4,pointRadius:4,pointBackgroundColor:'#f97316',borderWidth:2}]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{color:'#52525b',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'},border:{color:'#27272a'}},
+        y:{ticks:{color:'#52525b',font:{size:10},stepSize:1},grid:{color:'rgba(255,255,255,.04)'},border:{color:'#27272a'}},
+      }
+    }
+  });
+}
+
+function updateLiveCount(){
+  const today = new Date().toDateString();
+  const n = reports.filter(r => new Date(r.created).toDateString() === today).length;
+  document.getElementById('liveCount').textContent = n + ' laporan hari ini';
+}
+
+// ─── TABS ─────────────────────────────────────────────────────
+function switchTab(id, btn){
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById(id).classList.add('active');
+  if(id==='tab-chart') renderCharts();
+}
+
+// ─── TOAST ────────────────────────────────────────────────────
+function showToast(icon, title, msg){
+  const t = document.getElementById('toast');
+  document.getElementById('toastIcon').textContent = icon;
+  document.getElementById('toastTitle').textContent = title;
+  document.getElementById('toastMsg').textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 4000);
+}
+
+// ─── INIT ─────────────────────────────────────────────────────
+// Set default waktu ke sekarang
+const now = new Date();
+now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+document.getElementById('f_waktu').value = now.toISOString().slice(0,16);
+
+renderAll();
+</script>
+</body>
+</html>
